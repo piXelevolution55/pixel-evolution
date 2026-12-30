@@ -1,0 +1,1341 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Evolution 3.8</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    background: #090d18;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 15px;
+    margin: 0;
+}
+
+h1 { color: #00e5ff; letter-spacing: 3px; }
+
+.panel {
+    background: #151d2e;
+    padding: 18px;
+    margin: 15px auto;
+    border-radius: 14px;
+    max-width: 650px;
+}
+
+input {
+    margin: 10px;
+    max-width: 100%;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #39465e;
+}
+
+button {
+    background: #00d9ff;
+    border: none;
+    padding: 13px 20px;
+    border-radius: 8px;
+    font-weight: bold;
+    margin: 5px;
+    cursor: pointer;
+    color: #001018;
+    touch-action: manipulation;
+}
+
+button:active { transform: scale(0.96); }
+
+.strategy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+    margin: 15px 0;
+}
+
+.arrow { font-size: 24px; padding: 10px 18px; }
+
+#strategyName {
+    color: #00e5ff;
+    font-size: 20px;
+    font-weight: bold;
+    min-width: 150px;
+}
+
+canvas {
+    width: 100%;
+    max-width: 400px;
+    height: auto;
+    image-rendering: pixelated;
+    border-radius: 8px;
+    background: #000;
+}
+
+.stats { color: #00e5ff; font-size: 18px; }
+#status { color: #aaa; min-height: 20px; }
+
+.preview {
+    max-width: 150px;
+    max-height: 150px;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.upload-status { color: #aaa; }
+.small { color: #8996aa; font-size: 13px; }
+
+.hidden { display: none !important; }
+
+#usernameScreen, #adminScreen {
+    max-width: 650px;
+    margin: 60px auto;
+}
+
+#usernameScreen input, #adminScreen input {
+    width: min(90%, 350px);
+    display: block;
+    margin: 15px auto;
+    padding: 13px;
+    background: #090d18;
+    color: white;
+}
+
+.notice {
+    color: #aab6c9;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.visitor-card {
+    background: #202b40;
+    border-radius: 10px;
+    padding: 15px;
+    margin: 12px auto;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.visitor-card h3 { color: #00e5ff; margin-top: 0; }
+.visit-time { color: #c4cede; font-size: 13px; padding: 3px 0; }
+.admin-error { color: #ff7777; min-height: 20px; }
+.admin-info { color: #00e5ff; }
+</style>
+</head>
+
+<body>
+
+<!-- VISITOR ENTRY SCREEN -->
+<div id="usernameScreen" class="panel">
+    <h1>PIXEL EVOLUTION 3.8</h1>
+    <h3>Welcome!</h3>
+    <p>Choose a username to enter.</p>
+
+    <input id="usernameInput" type="text"
+        maxlength="24" autocomplete="nickname"
+        placeholder="Your username">
+
+    <button id="enterButton" type="button">ENTER WEBSITE</button>
+
+    <p id="entryStatus" class="admin-error"></p>
+
+    <p class="notice">
+        Your chosen username and visit times are recorded.
+        Usernames are not verified, so they do not prove someone's identity.
+    </p>
+</div>
+
+<!-- ADMIN PAGE -->
+<div id="adminScreen" class="panel hidden">
+    <h1>PIXEL EVOLUTION ADMIN</h1>
+
+    <div id="adminLogin">
+        <h3>Admin Login</h3>
+        <input id="adminPassword" type="password"
+            autocomplete="current-password" placeholder="Admin password">
+        <button id="adminLoginButton" type="button">LOG IN</button>
+    </div>
+
+    <p id="adminStatus" class="admin-error"></p>
+
+    <div id="adminDashboard" class="hidden">
+        <p class="admin-info">Visitor history</p>
+        <button id="refreshButton" type="button">REFRESH HISTORY</button>
+        <button id="logoutButton" type="button">LOG OUT</button>
+        <div id="visitorHistory"></div>
+    </div>
+</div>
+
+<!-- ORIGINAL WEBSITE -->
+<div id="siteApp" class="hidden">
+
+<h1>PIXEL EVOLUTION 3.8</h1>
+<p>65,536 pixels. One mission.</p>
+
+<div class="panel">
+    <h3>Starting Image</h3>
+    <input id="startFile" type="file" accept="image/*">
+    <br>
+    <img id="startPreview" class="preview" hidden>
+    <p id="startStatus" class="upload-status">No image uploaded.</p>
+</div>
+
+<div class="panel">
+    <h3>Target Image</h3>
+    <input id="targetFile" type="file" accept="image/*">
+    <br>
+    <img id="targetPreview" class="preview" hidden>
+    <p id="targetStatus" class="upload-status">No image uploaded.</p>
+</div>
+
+<div class="panel">
+    <h3>Evolution Strategy</h3>
+    <div class="strategy">
+        <button id="previousStrategy" class="arrow" type="button">❮</button>
+        <span id="strategyName">Random Swap</span>
+        <button id="nextStrategy" class="arrow" type="button">❯</button>
+    </div>
+    <p id="strategyDescription">Swap two random pixels anywhere in the image.</p>
+    <p class="small">Change strategies whenever evolution is paused.</p>
+</div>
+
+<div class="panel">
+    <h3>Evolution Control</h3>
+    <button id="startButton" type="button">START</button>
+    <button id="pauseButton" type="button">PAUSE</button>
+    <button id="resetButton" type="button">RESET</button>
+
+    <p id="status">Upload both images to begin.</p>
+
+    <div class="stats">
+        <p>Attempts: <span id="attempts">0</span></p>
+        <p>Successful: <span id="success">0</span></p>
+        <p>Similarity: <span id="similarity">--</span></p>
+        <p>Speed: <span id="speed">0</span> swaps/sec</p>
+    </div>
+
+    <canvas id="output" width="256" height="256"></canvas>
+</div>
+
+</div>
+
+<script>
+/* =====================================================
+   SUPABASE CONNECTION
+   ===================================================== */
+
+const API_URL =
+"https://njbakzesecwmqenzgpap.supabase.co/functions/v1/visitor-api";
+
+const SUPABASE_KEY =
+"sb_publishable_9lhWEkrqaaPfC7qDd5u9qA_cvQ6rhXz";
+
+async function apiRequest(data) {
+    const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "apikey": SUPABASE_KEY
+        },
+        body: JSON.stringify(data)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error || "Request failed.");
+    }
+
+    return result;
+}
+
+/* =====================================================
+   PAGE SELECTION
+   ===================================================== */
+
+const isAdminPage =
+(window.location.pathname.replace(/\/+$/, "") === "/admin" || window.location.hash === "#/admin")
+
+if (isAdminPage) {
+    document.getElementById("usernameScreen").classList.add("hidden");
+    document.getElementById("siteApp").classList.add("hidden");
+    document.getElementById("adminScreen").classList.remove("hidden");
+} else {
+    document.getElementById("adminScreen").classList.add("hidden");
+}
+
+/* =====================================================
+   VISITOR ENTRY
+   ===================================================== */
+
+document.getElementById("enterButton").onclick = async function() {
+    const input = document.getElementById("usernameInput");
+    const status = document.getElementById("entryStatus");
+    const username = input.value.trim();
+
+    if (!username || username.length > 24) {
+        status.textContent = "Enter a username between 1 and 24 characters.";
+        return;
+    }
+
+    this.disabled = true;
+    status.textContent = "Recording your visit...";
+
+    try {
+        await apiRequest({
+            action: "record",
+            username: username
+        });
+
+        document.getElementById("usernameScreen").classList.add("hidden");
+        document.getElementById("siteApp").classList.remove("hidden");
+    } catch (error) {
+        status.textContent = error.message;
+        this.disabled = false;
+    }
+};
+
+document.getElementById("usernameInput").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+        document.getElementById("enterButton").click();
+    }
+});
+
+/* =====================================================
+   ADMIN LOGIN AND HISTORY
+   ===================================================== */
+
+let adminToken = null;
+
+document.getElementById("adminLoginButton").onclick = async function() {
+    const password = document.getElementById("adminPassword").value;
+    const status = document.getElementById("adminStatus");
+
+    if (!password) {
+        status.textContent = "Enter your admin password.";
+        return;
+    }
+
+    this.disabled = true;
+    status.textContent = "Checking password...";
+
+    try {
+        const result = await apiRequest({
+            action: "login",
+            password: password
+        });
+
+        adminToken = result.token;
+        sessionStorage.setItem("pixelAdminToken", adminToken);
+
+        document.getElementById("adminPassword").value = "";
+        document.getElementById("adminLogin").classList.add("hidden");
+        document.getElementById("adminDashboard").classList.remove("hidden");
+
+        status.textContent = "";
+        await loadHistory();
+
+    } catch (error) {
+        status.textContent = error.message;
+    }
+
+    this.disabled = false;
+};
+
+async function loadHistory() {
+    const container = document.getElementById("visitorHistory");
+    const status = document.getElementById("adminStatus");
+
+    container.textContent = "Loading history...";
+
+    try {
+        const result = await apiRequest({
+            action: "history",
+            token: adminToken
+        });
+
+        container.textContent = "";
+
+        const visitors = result.visitors || [];
+        const visits = result.visits || [];
+
+        if (visitors.length === 0) {
+            container.textContent = "No visitors recorded yet.";
+            return;
+        }
+
+        // Group individual visits by visitor ID.
+        const visitsByVisitor = {};
+
+        visits.forEach(visit => {
+            if (!visitsByVisitor[visit.visitor_id]) {
+                visitsByVisitor[visit.visitor_id] = [];
+            }
+
+            visitsByVisitor[visit.visitor_id].push(visit);
+        });
+
+        visitors.forEach(visitor => {
+            const card = document.createElement("div");
+            card.className = "visitor-card";
+
+            const heading = document.createElement("h3");
+            heading.textContent = visitor.username;
+            card.appendChild(heading);
+
+            const first = document.createElement("p");
+            first.textContent =
+                "First visit: " + formatDate(visitor.first_visit);
+            card.appendChild(first);
+
+            const last = document.createElement("p");
+            last.textContent =
+                "Last visit: " + formatDate(visitor.last_visit);
+            card.appendChild(last);
+
+            const total = document.createElement("p");
+            total.textContent =
+                "Total visits: " + visitor.visit_count;
+            card.appendChild(total);
+
+            const divider = document.createElement("hr");
+            divider.style.borderColor = "#39465e";
+            card.appendChild(divider);
+
+            const visitHeading = document.createElement("strong");
+            visitHeading.textContent = "Individual visits:";
+            card.appendChild(visitHeading);
+
+            const visitorVisits = visitsByVisitor[visitor.id] || [];
+
+            if (visitorVisits.length === 0) {
+                const none = document.createElement("p");
+                none.textContent = "No individual timestamps returned.";
+                card.appendChild(none);
+            } else {
+                visitorVisits
+                    .sort((a, b) =>
+                        new Date(b.visited_at) - new Date(a.visited_at)
+                    )
+                    .forEach(visit => {
+                        const time = document.createElement("div");
+                        time.className = "visit-time";
+                        time.textContent = formatDate(visit.visited_at);
+                        card.appendChild(time);
+                    });
+            }
+
+            container.appendChild(card);
+        });
+
+        status.textContent =
+            "Loaded " + visitors.length + " visitors.";
+
+    } catch (error) {
+        container.textContent = "";
+        status.textContent = error.message;
+
+        if (error.message.includes("authorized") ||
+            error.message.includes("Not authorized")) {
+            logoutAdmin();
+        }
+    }
+}
+
+function formatDate(value) {
+    if (!value) return "Unknown";
+
+    const date = new Date(value);
+
+    if (isNaN(date.getTime())) return "Unknown";
+
+    return date.toLocaleString();
+}
+
+document.getElementById("refreshButton").onclick = loadHistory;
+
+function logoutAdmin() {
+    adminToken = null;
+    sessionStorage.removeItem("pixelAdminToken");
+
+    document.getElementById("adminLogin").classList.remove("hidden");
+    document.getElementById("adminDashboard").classList.add("hidden");
+    document.getElementById("visitorHistory").textContent = "";
+    document.getElementById("adminStatus").textContent = "Logged out.";
+}
+
+document.getElementById("logoutButton").onclick = logoutAdmin;
+
+if (isAdminPage) {
+    const savedToken = sessionStorage.getItem("pixelAdminToken");
+
+    if (savedToken) {
+        adminToken = savedToken;
+
+        document.getElementById("adminLogin").classList.add("hidden");
+        document.getElementById("adminDashboard").classList.remove("hidden");
+
+        loadHistory();
+    }
+}
+
+/* =====================================================
+   PIXEL EVOLUTION 3.8 ENGINE
+   ===================================================== */
+
+const WIDTH = 256;
+const HEIGHT = 256;
+const TOTAL = WIDTH * HEIGHT;
+
+const $ = id => document.getElementById(id);
+
+let startImage = null;
+let targetImage = null;
+let currentPixels = null;
+let targetPixels = null;
+let error = 0;
+
+let attempts = 0;
+let success = 0;
+let running = false;
+let timer = null;
+let lastTime = 0;
+let lastAttempts = 0;
+let strategyIndex = 0;
+
+const strategies = [
+    {
+        name: "Random Swap",
+        description: "Swap two random pixels anywhere in the image."
+    },
+    {
+        name: "Nearby Swap",
+        description: "Swap two pixels within 10 pixels of each other."
+    },
+    {
+        name: "Cluster Swap",
+        description: "Shuffle a small 2×2 group of nearby pixels."
+    },
+    {
+        name: "Smart Swap",
+        description: "Find a high-error pixel, then search for a swap that improves it."
+    },
+    {
+        name: "Mirror Swap",
+        description: "Swap a pixel with its mirrored partner across the image."
+    },
+    {
+        name: "Diagonal Divide",
+        description: "A diagonal boundary sweeps across the image. Swaps can only happen between opposite sides."
+    },
+    {
+        name: "Diagonal Inside Only",
+        description: "A diagonal boundary sweeps across the image. Both swapped pixels must be on the top-left side of the line."
+    },
+    {
+        name: "Wave Swap",
+        description: "An uneven wave runs down the image and drifts right. Swaps happen only on opposite sides of the wave."
+    },
+    {
+        name: "Region Swap",
+        description: "The image is split into irregular regions. Pixels can only swap with pixels from a different region."
+    }
+];
+
+const canvas = $("output");
+const ctx = canvas.getContext("2d", {
+    willReadFrequently: true
+});
+
+let diagonalOrder = [];
+let diagonalPrefix = [];
+let diagonalPosition = 1;
+let diagonalAttempts = 0;
+
+let wavePosition = 43;
+let waveClock = 0;
+let waveLastUpdate = 0;
+
+function buildDiagonalOrder() {
+    diagonalOrder = [];
+    diagonalPrefix = [0];
+
+    for (let sum = 0; sum <= WIDTH + HEIGHT - 2; sum++) {
+        for (let y = 0; y < HEIGHT; y++) {
+            const x = sum - y;
+            if (x >= 0 && x < WIDTH) {
+                diagonalOrder.push(y * WIDTH + x);
+            }
+        }
+        diagonalPrefix.push(diagonalOrder.length);
+    }
+}
+
+buildDiagonalOrder();
+
+function readImage(file, previewId, callback) {
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = function(event) {
+        const image = new Image();
+
+        image.onload = function() {
+            $(previewId).src = event.target.result;
+            $(previewId).hidden = false;
+            callback(image);
+        };
+
+        image.onerror = function() {
+            $("status").textContent = "Couldn't load the image.";
+        };
+
+        image.src = event.target.result;
+    };
+
+    reader.onerror = function() {
+        $("status").textContent = "Couldn't read the selected file.";
+    };
+
+    reader.readAsDataURL(file);
+}
+
+function uploadStart(file) {
+    $("startStatus").textContent = "Loading image...";
+
+    readImage(file, "startPreview", function(image) {
+        startImage = image;
+        $("startStatus").textContent = "Image uploaded successfully!";
+        checkImages();
+    });
+}
+
+function uploadTarget(file) {
+    $("targetStatus").textContent = "Loading image...";
+
+    readImage(file, "targetPreview", function(image) {
+        targetImage = image;
+        $("targetStatus").textContent = "Image uploaded successfully!";
+        checkImages();
+    });
+}
+
+function checkImages() {
+    if (startImage && targetImage) {
+        resetEvolution();
+    } else {
+        $("status").textContent = "Waiting for both images...";
+    }
+}
+
+function changeStrategy(direction) {
+    pauseEvolution();
+
+    strategyIndex =
+        (strategyIndex + direction + strategies.length) %
+        strategies.length;
+
+    $("strategyName").textContent = strategies[strategyIndex].name;
+    $("strategyDescription").textContent =
+        strategies[strategyIndex].description;
+
+    $("status").textContent =
+        "Strategy changed to " + strategies[strategyIndex].name +
+        ". Press START to continue.";
+
+    if (currentPixels) showImage();
+}
+
+function getPixels(image) {
+    const temp = document.createElement("canvas");
+    temp.width = WIDTH;
+    temp.height = HEIGHT;
+
+    const c = temp.getContext("2d", {
+        willReadFrequently: true
+    });
+
+    c.drawImage(image, 0, 0, WIDTH, HEIGHT);
+
+    return c.getImageData(0, 0, WIDTH, HEIGHT).data;
+}
+
+function pixelError(a, b) {
+    const i = a * 4;
+    const j = b * 4;
+    let total = 0;
+
+    for (let k = 0; k < 3; k++) {
+        const d = currentPixels[i + k] - targetPixels[i + k];
+        const e = currentPixels[j + k] - targetPixels[j + k];
+        total += d * d + e * e;
+    }
+
+    return total;
+}
+
+function swapPixels(a, b) {
+    const i = a * 4;
+    const j = b * 4;
+
+    for (let k = 0; k < 3; k++) {
+        const temp = currentPixels[i + k];
+        currentPixels[i + k] = currentPixels[j + k];
+        currentPixels[j + k] = temp;
+    }
+}
+
+function singlePixelError(index) {
+    const p = index * 4;
+    let total = 0;
+
+    for (let k = 0; k < 3; k++) {
+        const d = currentPixels[p + k] - targetPixels[p + k];
+        total += d * d;
+    }
+
+    return total;
+}
+
+function smartSwap() {
+    const sampleSize = 128;
+    let worstPixel = -1;
+    let worstError = -1;
+
+    for (let i = 0; i < sampleSize; i++) {
+        const candidate = Math.floor(Math.random() * TOTAL);
+        const candidateError = singlePixelError(candidate);
+
+        if (candidateError > worstError) {
+            worstError = candidateError;
+            worstPixel = candidate;
+        }
+    }
+
+    let bestPartner = -1;
+    let bestImprovement = 0;
+    const a = worstPixel;
+    const aPos = a * 4;
+
+    for (let i = 0; i < sampleSize; i++) {
+        const b = Math.floor(Math.random() * TOTAL);
+        if (b === a) continue;
+
+        const bPos = b * 4;
+        let oldError = 0;
+        let newError = 0;
+
+        for (let k = 0; k < 3; k++) {
+            const oldA = currentPixels[aPos + k] - targetPixels[aPos + k];
+            const oldB = currentPixels[bPos + k] - targetPixels[bPos + k];
+            const newA = currentPixels[bPos + k] - targetPixels[aPos + k];
+            const newB = currentPixels[aPos + k] - targetPixels[bPos + k];
+
+            oldError += oldA * oldA + oldB * oldB;
+            newError += newA * newA + newB * newB;
+        }
+
+        const improvement = oldError - newError;
+
+        if (improvement > bestImprovement) {
+            bestImprovement = improvement;
+            bestPartner = b;
+        }
+    }
+
+    attempts++;
+
+    if (bestPartner !== -1) {
+        swapPixels(a, bestPartner);
+        error -= bestImprovement;
+        success++;
+    }
+}
+
+function mirrorSwap() {
+    const x = Math.floor(Math.random() * WIDTH);
+    const y = Math.floor(Math.random() * HEIGHT);
+
+    const mirrorX = WIDTH - 1 - x;
+
+    const a = y * WIDTH + x;
+    const b = y * WIDTH + mirrorX;
+
+    if (a === b) return;
+
+    const oldError = pixelError(a, b);
+    swapPixels(a, b);
+    const newError = pixelError(a, b);
+
+    attempts++;
+
+    if (newError < oldError) {
+        error += newError - oldError;
+        success++;
+    } else {
+        swapPixels(a, b);
+    }
+}
+
+function choosePixels() {
+    let a = Math.floor(Math.random() * TOTAL);
+    let b;
+
+    if (strategyIndex === 1) {
+        const x = a % WIDTH;
+        const y = Math.floor(a / WIDTH);
+
+        const dx = Math.floor(Math.random() * 21) - 10;
+        const dy = Math.floor(Math.random() * 21) - 10;
+
+        const nx = Math.max(0, Math.min(WIDTH - 1, x + dx));
+        const ny = Math.max(0, Math.min(HEIGHT - 1, y + dy));
+
+        b = ny * WIDTH + nx;
+    } else {
+        b = Math.floor(Math.random() * TOTAL);
+    }
+
+    return [a, b];
+}
+
+function shuffleCluster() {
+    const x = Math.floor(Math.random() * (WIDTH - 1));
+    const y = Math.floor(Math.random() * (HEIGHT - 1));
+
+    const points = [
+        y * WIDTH + x,
+        y * WIDTH + x + 1,
+        (y + 1) * WIDTH + x,
+        (y + 1) * WIDTH + x + 1
+    ];
+
+    const oldError = points.reduce(
+        (sum, p) => sum + singlePixelError(p), 0
+    );
+
+    const colors = points.map(p => {
+        const i = p * 4;
+        return [
+            currentPixels[i],
+            currentPixels[i + 1],
+            currentPixels[i + 2]
+        ];
+    });
+
+    const originalColors = colors.map(color => [...color]);
+
+    for (let i = colors.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [colors[i], colors[j]] = [colors[j], colors[i]];
+    }
+
+    function applyColors(list) {
+        for (let i = 0; i < points.length; i++) {
+            const p = points[i] * 4;
+            currentPixels[p] = list[i][0];
+            currentPixels[p + 1] = list[i][1];
+            currentPixels[p + 2] = list[i][2];
+        }
+    }
+
+    applyColors(colors);
+
+    const newError = points.reduce(
+        (sum, p) => sum + singlePixelError(p), 0
+    );
+
+    attempts++;
+
+    if (newError < oldError) {
+        error += newError - oldError;
+        success++;
+    } else {
+        applyColors(originalColors);
+    }
+}
+
+function diagonalDivideSwap() {
+    const firstSideCount = diagonalPrefix[diagonalPosition + 1];
+    const otherSideCount = TOTAL - firstSideCount;
+
+    if (firstSideCount <= 0 || otherSideCount <= 0) {
+        diagonalPosition = 1;
+        return;
+    }
+
+    const a = diagonalOrder[Math.floor(Math.random() * firstSideCount)];
+    const b = diagonalOrder[
+        firstSideCount + Math.floor(Math.random() * otherSideCount)
+    ];
+
+    const oldError = pixelError(a, b);
+    swapPixels(a, b);
+    const newError = pixelError(a, b);
+
+    attempts++;
+    diagonalAttempts++;
+
+    if (newError < oldError) {
+        error += newError - oldError;
+        success++;
+    } else {
+        swapPixels(a, b);
+    }
+
+    if (diagonalAttempts >= 1500) {
+        diagonalAttempts = 0;
+        diagonalPosition++;
+        if (diagonalPosition >= WIDTH + HEIGHT - 2) {
+            diagonalPosition = 1;
+        }
+    }
+}
+
+function diagonalInsideOnlySwap() {
+    const insideCount = diagonalPrefix[diagonalPosition + 1];
+
+    if (insideCount < 2) {
+        diagonalPosition++;
+        if (diagonalPosition >= WIDTH + HEIGHT - 2) {
+            diagonalPosition = 1;
+        }
+        return;
+    }
+
+    const a = diagonalOrder[Math.floor(Math.random() * insideCount)];
+    let b = a;
+
+    while (b === a) {
+        b = diagonalOrder[Math.floor(Math.random() * insideCount)];
+    }
+
+    const oldError = pixelError(a, b);
+    swapPixels(a, b);
+    const newError = pixelError(a, b);
+
+    attempts++;
+    diagonalAttempts++;
+
+    if (newError < oldError) {
+        error += newError - oldError;
+        success++;
+    } else {
+        swapPixels(a, b);
+    }
+
+    if (diagonalAttempts >= 1500) {
+        diagonalAttempts = 0;
+        diagonalPosition++;
+        if (diagonalPosition >= WIDTH + HEIGHT - 2) {
+            diagonalPosition = 1;
+        }
+    }
+}
+
+function updateWaveMotion() {
+    const now = performance.now();
+
+    if (waveLastUpdate === 0) {
+        waveLastUpdate = now;
+        return;
+    }
+
+    const elapsed = Math.min((now - waveLastUpdate) / 1000, 0.1);
+    waveLastUpdate = now;
+    waveClock += elapsed;
+
+    wavePosition = 128 + 85 * Math.sin(waveClock * 0.35 - Math.PI / 2);
+}
+
+function getWaveBoundary(y) {
+    const irregular =
+        13 * Math.sin(y * 0.027 + 0.4 + waveClock * 0.75) +
+        8 * Math.sin(y * 0.061 + 1.7 - waveClock * 0.53) +
+        5 * Math.sin(y * 0.113 + 0.2 + waveClock * 1.1) +
+        3 * Math.sin(y * 0.019 + 2.3 - waveClock * 0.32) +
+        2 * Math.sin(y * 0.173 + 0.8 + waveClock * 0.9);
+
+    return Math.max(2, Math.min(WIDTH - 3, wavePosition + irregular));
+}
+
+function randomPixelLeftOfWave() {
+    const y = Math.floor(Math.random() * HEIGHT);
+    const boundary = Math.floor(getWaveBoundary(y));
+    const x = Math.floor(Math.random() * boundary);
+    return y * WIDTH + x;
+}
+
+function randomPixelRightOfWave() {
+    const y = Math.floor(Math.random() * HEIGHT);
+    const boundary = Math.floor(getWaveBoundary(y));
+    const available = WIDTH - boundary - 1;
+    const x = boundary + 1 + Math.floor(Math.random() * available);
+    return y * WIDTH + x;
+}
+
+function waveSwap() {
+    const a = randomPixelLeftOfWave();
+    const b = randomPixelRightOfWave();
+
+    const oldError = pixelError(a, b);
+    swapPixels(a, b);
+    const newError = pixelError(a, b);
+
+    attempts++;
+
+    if (newError < oldError) {
+        error += newError - oldError;
+        success++;
+    } else {
+        swapPixels(a, b);
+    }
+}
+
+/* REGION SWAP */
+
+const regionCenters = [
+    { x: 42, y: 43 },
+    { x: 128, y: 34 },
+    { x: 213, y: 58 },
+    { x: 55, y: 190 },
+    { x: 157, y: 145 },
+    { x: 218, y: 218 }
+];
+
+function getRegion(x, y) {
+    let bestRegion = 0;
+    let bestDistance = Infinity;
+
+    for (let i = 0; i < regionCenters.length; i++) {
+        const center = regionCenters[i];
+        const dx = x - center.x;
+        const dy = y - center.y;
+
+        const distortion =
+            210 * Math.sin(x * 0.035 + i * 1.7) +
+            155 * Math.sin(y * 0.041 - i * 1.2) +
+            95 * Math.sin((x + y) * 0.023 + i);
+
+        const distance = dx * dx + dy * dy + distortion;
+
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            bestRegion = i;
+        }
+    }
+
+    return bestRegion;
+}
+
+const regionMap = new Uint8Array(TOTAL);
+
+function buildRegionMap() {
+    for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x++) {
+            regionMap[y * WIDTH + x] = getRegion(x, y);
+        }
+    }
+}
+
+buildRegionMap();
+
+function regionSwap() {
+    const a = Math.floor(Math.random() * TOTAL);
+    const regionA = regionMap[a];
+
+    let b = a;
+    let tries = 0;
+
+    while (b === a || regionMap[b] === regionA) {
+        b = Math.floor(Math.random() * TOTAL);
+        tries++;
+        if (tries > 100) return;
+    }
+
+    const oldError = pixelError(a, b);
+    swapPixels(a, b);
+    const newError = pixelError(a, b);
+
+    attempts++;
+
+    if (newError < oldError) {
+        error += newError - oldError;
+        success++;
+    } else {
+        swapPixels(a, b);
+    }
+}
+
+function showImage() {
+    if (!currentPixels) return;
+
+    const imageData = new ImageData(
+        new Uint8ClampedArray(currentPixels),
+        WIDTH,
+        HEIGHT
+    );
+
+    ctx.putImageData(imageData, 0, 0);
+
+    if (strategyIndex === 5 || strategyIndex === 6) {
+        const boundary = diagonalPosition;
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(0, 229, 255, 0.9)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(boundary, 0);
+        ctx.lineTo(0, boundary);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    if (strategyIndex === 7) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(0, 229, 255, 0.9)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        for (let y = 0; y < HEIGHT; y++) {
+            const x = getWaveBoundary(y);
+            if (y === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    if (strategyIndex === 8) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(0, 229, 255, 0.8)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+
+        for (let y = 0; y < HEIGHT; y++) {
+            for (let x = 0; x < WIDTH; x++) {
+                const index = y * WIDTH + x;
+                const region = regionMap[index];
+
+                if (x < WIDTH - 1 && region !== regionMap[index + 1]) {
+                    ctx.moveTo(x + 0.5, y);
+                    ctx.lineTo(x + 0.5, y + 1);
+                }
+
+                if (y < HEIGHT - 1 && region !== regionMap[index + WIDTH]) {
+                    ctx.moveTo(x, y + 0.5);
+                    ctx.lineTo(x + 1, y + 0.5);
+                }
+            }
+        }
+
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
+function updateStats() {
+    $("attempts").textContent = attempts.toLocaleString();
+    $("success").textContent = success.toLocaleString();
+
+    const score = Math.max(
+        0,
+        100 * (1 - error / (TOTAL * 3 * 255 * 255))
+    );
+
+    $("similarity").textContent =
+        currentPixels ? score.toFixed(4) + "%" : "--";
+}
+
+function evolve() {
+    if (!running) return;
+
+    const batchSize = 1000;
+
+    if (strategyIndex === 7) {
+        updateWaveMotion();
+    }
+
+    for (let n = 0; n < batchSize; n++) {
+        if (strategyIndex === 7) {
+            waveSwap();
+            continue;
+        }
+
+        if (strategyIndex === 8) {
+            regionSwap();
+            continue;
+        }
+
+        if (strategyIndex === 5) {
+            diagonalDivideSwap();
+            continue;
+        }
+
+        if (strategyIndex === 6) {
+            diagonalInsideOnlySwap();
+            continue;
+        }
+
+        if (strategyIndex === 2) {
+            shuffleCluster();
+            continue;
+        }
+
+        if (strategyIndex === 3) {
+            smartSwap();
+            continue;
+        }
+
+        if (strategyIndex === 4) {
+            mirrorSwap();
+            continue;
+        }
+
+        const pixels = choosePixels();
+        const a = pixels[0];
+        const b = pixels[1];
+
+        if (a === b) continue;
+
+        const oldError = pixelError(a, b);
+        swapPixels(a, b);
+        const newError = pixelError(a, b);
+
+        attempts++;
+
+        if (newError < oldError) {
+            error += newError - oldError;
+            success++;
+        } else {
+            swapPixels(a, b);
+        }
+    }
+
+    showImage();
+    updateStats();
+
+    const now = performance.now();
+
+    if (now - lastTime >= 1000) {
+        const elapsed = (now - lastTime) / 1000;
+        const speed = Math.round((attempts - lastAttempts) / elapsed);
+
+        $("speed").textContent = speed.toLocaleString();
+        lastAttempts = attempts;
+        lastTime = now;
+    }
+
+    if (running) {
+        timer = setTimeout(evolve, 0);
+    }
+}
+
+function resetEvolution() {
+    pauseEvolution();
+
+    if (!startImage || !targetImage) return;
+
+    currentPixels = new Uint8ClampedArray(getPixels(startImage));
+    targetPixels = new Uint8ClampedArray(getPixels(targetImage));
+
+    error = 0;
+
+    for (let i = 0; i < TOTAL; i++) {
+        error += singlePixelError(i);
+    }
+
+    attempts = 0;
+    success = 0;
+
+    diagonalPosition = 1;
+    diagonalAttempts = 0;
+
+    wavePosition = 43;
+    waveClock = 0;
+    waveLastUpdate = 0;
+
+    showImage();
+    updateStats();
+
+    $("speed").textContent = "0";
+    $("status").textContent = "Ready to evolve!";
+}
+
+function startEvolution() {
+    if (!currentPixels || !targetPixels) {
+        $("status").textContent = "Upload both images first!";
+        return;
+    }
+
+    if (running) return;
+
+    running = true;
+    lastTime = performance.now();
+    lastAttempts = attempts;
+
+    $("status").textContent = "EVOLUTION IN PROGRESS...";
+    evolve();
+}
+
+function pauseEvolution() {
+    running = false;
+
+    if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+    }
+
+    if (currentPixels) {
+        $("status").textContent = "Paused.";
+    }
+}
+
+/* ORIGINAL EVENT HANDLERS */
+
+$("startFile").onchange = function() {
+    if (this.files && this.files[0]) {
+        uploadStart(this.files[0]);
+    }
+};
+
+$("targetFile").onchange = function() {
+    if (this.files && this.files[0]) {
+        uploadTarget(this.files[0]);
+    }
+};
+
+$("previousStrategy").onclick = function() {
+    changeStrategy(-1);
+};
+
+$("nextStrategy").onclick = function() {
+    changeStrategy(1);
+};
+
+$("startButton").onclick = startEvolution;
+$("pauseButton").onclick = pauseEvolution;
+$("resetButton").onclick = resetEvolution;
+
+window.onerror = function(message, source, line) {
+    const status = $("status");
+
+    if (status) {
+        status.textContent =
+            "Error: " + message + " (line " + line + ")";
+    }
+
+    return false;
+};
+
+updateStats();
+</script>
+
+</body>
+</html>
